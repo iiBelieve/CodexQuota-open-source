@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "account",
+  "updatedAt": "2026-11-15T04:00:00Z",
+  "account": {
+    "id": "pi-openai-api-demo",
+    "platform": "pi",
+    "provider": { "id": "openai", "name": "OpenAI" },
+    "auth": { "method": "api_key" },
+    "billing": {
+      "mode": "api_usage",
+      "currency": "USD"
+    },
+    "endpoint": { "host": "api.openai.com" },
+    "status": "active",
+    "updatedAt": "2026-11-15T04:00:00Z"
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codexquota.local/schemas/provider-account-usage.schema.json",
+  "title": "Shared OpenAI API Usage Contract v1",
+  "description": "Private local OpenAI API usage and cost documents. Subscription quota data is out of scope.",
+  "oneOf": [
+    { "$ref": "#/$defs/accountDocument" },
+    { "$ref": "#/$defs/usageDocument" }
+  ],
+  "$defs": {
+    "dateTime": { "type": "string", "format": "date-time" },
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+    },
+    "nonNegativeNumber": { "type": "number", "minimum": 0 },
+    "nonNegativeInteger": { "type": "integer", "minimum": 0 },
+    "accountDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "updatedAt", "account"],
+      "properties": {
+        "schemaVersion": { "const": "1.0" },
+        "kind": { "const": "account" },
+        "updatedAt": { "$ref": "#/$defs/dateTime" },
+        "account": { "$ref": "#/$defs/account" }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "platform", "provider", "auth", "billing", "status", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "platform": { "$ref": "#/$defs/identifier", "description": "Producer application, e.g. pi, workbuddy, trae, codexquota." },
+        "provider": { "$ref": "#/$defs/provider" },
+        "auth": { "$ref": "#/$defs/auth" },
+        "billing": { "$ref": "#/$defs/billing" },
+        "endpoint": { "$ref": "#/$defs/endpoint" },
+        "identity": { "$ref": "#/$defs/identity" },
+        "status": { "enum": ["active", "stale", "invalid", "disabled", "unknown"] },
+        "statusUpdatedAt": { "$ref": "#/$defs/dateTime" },
+        "expiresAt": { "$ref": "#/$defs/dateTime" },
+        "updatedAt": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "const": "openai" },
+        "name": { "const": "OpenAI" }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method"],
+      "properties": {
+        "method": { "enum": ["api_key", "api_oauth", "unknown"] },
+        "credentialRef": { "$ref": "#/$defs/credentialRef" }
+      }
+    },
+    "credentialRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["store", "ownerApp", "itemRef"],
+      "properties": {
+        "store": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerApp": { "$ref": "#/$defs/identifier" },
+        "itemRef": { "type": "string", "minLength": 1, "maxLength": 256, "description": "Opaque locator in the owning application's secure store, never a credential value." }
+      }
+    },
+    "billing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": { "const": "api_usage" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "scopeId": { "$ref": "#/$defs/identifier", "description": "Stable non-secret OpenAI billing scope ID only when verified; otherwise omit." },
+        "scopeSource": { "enum": ["provider_api", "provider_profile", "platform_auth_claim", "user_verified"] }
+      },
+      "allOf": [
+        { "if": { "required": ["scopeId"] }, "then": { "required": ["scopeSource"] } },
+        { "if": { "required": ["scopeSource"] }, "then": { "required": ["scopeId"] } }
+      ]
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": { "type": "string", "minLength": 1, "maxLength": 253, "description": "Hostname or IP only; no scheme, userinfo, path, query, fragment, or credentials." },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "account": { "$ref": "#/$defs/identityValue" },
+        "organization": { "$ref": "#/$defs/identityValue" },
+        "project": { "$ref": "#/$defs/identityValue" }
+      }
+    },
+    "identityValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "source", "reliability"],
+      "properties": {
+        "value": { "type": "string", "minLength": 1, "maxLength": 256, "description": "Non-secret provider identity; do not use email or credentials." },
+        "source": { "enum": ["provider_api", "provider_account_profile", "platform_auth_claim", "user_verified", "local_config", "inferred", "unknown"] },
+        "reliability": { "enum": ["authoritative", "verified", "unverified", "inferred", "unknown"] }
+      }
+    },
+    "usageDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "updatedAt", "producer", "accountRef", "usageRecords"],
+      "properties": {
+        "schemaVersion": { "const": "1.0" },
+        "kind": { "const": "usage" },
+        "updatedAt": { "$ref": "#/$defs/dateTime" },
+        "producer": { "$ref": "#/$defs/producer" },
+        "accountRef": { "$ref": "#/$defs/identifier" },
+        "usageRecords": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/usageRecord" } }
+      }
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "version": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "platform"],
+      "properties": {
+        "kind": { "enum": ["openai_usage_api", "openai_costs_api", "platform_native", "session_log", "manual", "derived"] },
+        "platform": { "$ref": "#/$defs/identifier" },
+        "endpoint": { "type": "string", "maxLength": 256, "description": "Optional API operation/path without query, credentials, or headers." }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/dateTime" },
+        "end": { "$ref": "#/$defs/dateTime" },
+        "endExclusive": { "type": "boolean", "default": true }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "provider": { "const": "openai" },
+        "displayName": { "type": "string", "maxLength": 128 }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "inputTokens": { "$ref": "#/$defs/nonNegativeInteger" },
+        "cachedInputTokens": { "$ref": "#/$defs/nonNegativeInteger" },
+        "outputTokens": { "$ref": "#/$defs/nonNegativeInteger" },
+        "reasoningTokens": { "$ref": "#/$defs/nonNegativeInteger" },
+        "totalTokens": { "$ref": "#/$defs/nonNegativeInteger" },
+        "requests": { "$ref": "#/$defs/nonNegativeInteger" }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency", "basis", "coverage"],
+      "properties": {
+        "amount": { "$ref": "#/$defs/nonNegativeNumber" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "basis": { "enum": ["provider_reported", "platform_reported", "estimated", "manual"] },
+        "coverage": { "enum": ["standalone", "included_in_other_record", "includes_other_records", "overlap", "unknown"] },
+        "coverageGroupId": { "$ref": "#/$defs/identifier" },
+        "relatedRecordIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+      }
+    },
+    "deduplication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": { "enum": ["unique", "duplicate", "overlap", "unknown"] },
+        "overlapGroupId": { "$ref": "#/$defs/identifier" },
+        "relatedRecordIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+      }
+    },
+    "usageRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "scope", "source", "quality", "range", "observedAt", "deduplication", "status", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "scope": { "enum": ["model", "account", "project", "organization", "aggregate"] },
+        "model": { "$ref": "#/$defs/model" },
+        "billingScopeId": { "$ref": "#/$defs/identifier", "description": "Optional verified scope for reconciliation; omit rather than infer." },
+        "source": { "$ref": "#/$defs/source" },
+        "quality": { "enum": ["fact", "estimate", "platform_native"] },
+        "range": { "$ref": "#/$defs/range" },
+        "observedAt": { "$ref": "#/$defs/dateTime" },
+        "metrics": { "$ref": "#/$defs/metrics" },
+        "cost": { "$ref": "#/$defs/cost" },
+        "deduplication": { "$ref": "#/$defs/deduplication" },
+        "status": { "enum": ["valid", "stale", "invalid", "retracted"] },
+        "statusUpdatedAt": { "$ref": "#/$defs/dateTime" },
+        "updatedAt": { "$ref": "#/$defs/dateTime" }
+      },
+      "anyOf": [
+        { "required": ["metrics"] },
+        { "required": ["cost"] }
+      ],
+      "allOf": [
+        {
+          "if": { "properties": { "scope": { "const": "model" } }, "required": ["scope"] },
+          "then": { "required": ["model"] }
+        }
+      ]
+    }
+  }
+}
